@@ -15,16 +15,32 @@
 import inspect
 import json
 from datetime import datetime
+from typing import Union, Type
 
 from GaussMaster import global_vars
+from GaussMaster.common.async_executor import invoke_tool
 from GaussMaster.common.utils.base import adjust_timezone, timer_decorator
 from GaussMaster.global_vars import LANGUAGE
+from GaussMaster.llms import instantiate_llm
+from GaussMaster.llms.base.BaseLLM import BaseLLM
 from GaussMaster.llms.llm_utils import LLMMsgKey, LLMRole, WEEK_ZH, WEEK_CN, LLMType
 from GaussMaster.llms.prompt import TOOL_INTERACT_ZH, TOOL_INTERACT_EN, TOOL_DES_ZH
 from GaussMaster.multiagents.agents.prompt.dba_prompt import construct_extract_tool_params_prompt
-from GaussMaster.multiagents.mcp_integration import MCPToolAdapter, all_tools
+from GaussMaster.multiagents.mcp_integration import MCPToolAdapter
+from GaussMaster.multiagents.mcp_integration.tool_view import ToolView
+from GaussMaster.multiagents.tools import base_tools, pipeline_tools
 from GaussMaster.multiagents.tools.utils import has_correct_params
 from GaussMaster.utils.parse import output_parser
+
+
+class _FullToolView(ToolView):
+    """Full view: base + pipeline built-ins, plus dynamically connected MCP tools."""
+
+    def _builtin_tools(self) -> dict:
+        return {**base_tools.all, **pipeline_tools.all}
+
+
+all_tools = _FullToolView()
 
 
 @timer_decorator
@@ -36,7 +52,11 @@ async def llm_call(user_prompt, llm, system_prompt: str = None):
     if system_prompt:
         message_inputs.append({LLMMsgKey.ROLE: LLMRole.SYSTEM, LLMMsgKey.CONTENT: system_prompt})
     message_inputs.append({LLMMsgKey.ROLE: LLMRole.USER, LLMMsgKey.CONTENT: user_prompt})
-    response, _ = await llm.invoke(message_inputs)
+    if isinstance(llm, str):
+        model = instantiate_llm(llm)
+    else:
+        model = llm
+    response, _ = await model.invoke(message_inputs)
     return response
 
 
@@ -46,11 +66,11 @@ async def infer_tool_name(question: str, user_id, session_id, llm):
     infer tool_name according to question
     """
     if llm.llm_type == LLMType.PANGUCLOUD:
-        _, detail_without_param_dict_list = all_tools.detail_dict_list
+        detail_without_param_dict_list = [tool.__detail_without_param_dict__ for tool in all_tools.values()]
         tools_des = '\n'.join([json.dumps(tool_des, ensure_ascii=False) for tool_des in detail_without_param_dict_list])
         tools_des = tools_des.replace('{', '{{').replace('}', '}}')
     else:
-        _, detail_without_param_str_list = all_tools.detail_str_list
+        detail_without_param_str_list = [tool.__detail_without_param_str__ for tool in all_tools.values()]
         tools_des = '\n'.join(detail_without_param_str_list)
 
     tools_des_prompt = (TOOL_DES_ZH.format(functions=tools_des) if LANGUAGE == 'zh'
@@ -113,13 +133,13 @@ async def call_tool(tool_name: str, params=None):
     """
     if params is None:
         params = {}
-    tool = all_tools.get(tool_name)
+    tool = global_vars.tools_registry.get(tool_name) if global_vars.tools_registry else None
+    if tool is None:
+        tool = all_tools.get(tool_name)
     if tool is None:
         return (f"Tool '{tool_name}' is unavailable "
                 f"(not found or service connection interrupted), please try again later")
-    result = tool(**params)
-    if inspect.isawaitable(result):
-        result = await result
+    result = await invoke_tool(tool, **params)
     return result
 
 

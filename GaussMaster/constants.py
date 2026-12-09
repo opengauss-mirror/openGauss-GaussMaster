@@ -57,3 +57,9 @@ FILE_MAX_SIZE = 128 * 1024 * 1024
 SECTION_SAFETY = "SAFETY"
 STOP_WORDS = [" ", "&", "!", "！", "@", "#", "$", "￥", "*", "^", "%", "?", "？", "<", ">", "《", "》"]
 SENSITIVE_WORD_PATH = os.path.join(GAUSSMASTER_PATH, 'common', 'safety', 'data')
+
+STREAM_LLM_TIMEOUT = (5, 60) # Connect Timeout:5s  Read Timeout: 60s
+COMMON_LLM_TIMEOUT = (5, 90)
+
+# Constant for inter-agent communication
+MESSAGE_SEND_TO_ALL = "all"

@@ -53,6 +53,12 @@ OPS_KB_TABLE_CONFIG = {
         "vector_field": ['inspection'],
         "bm25_field": [],
         "text_field": ['inspection', 'procedure_name', 'steps']
+    },
+    "OPS_Knowledge": {
+        "table_name": 'gs_ops_knowledge',
+        "vector_field": ['name'],
+        "bm25_field": ['name'],
+        "text_field": ['uuid', 'ds_id', 'name', 'source', 'content', 'metrics', 'steps', 'reasons', 'solution']
     }
 }
 

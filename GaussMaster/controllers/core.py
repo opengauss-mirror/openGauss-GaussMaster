@@ -16,23 +16,25 @@ import logging
 from typing import List, Optional
 
 from fastapi import UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from GaussMaster.common.http import request_mapping
 from GaussMaster.common.http import standardized_api_output
 from GaussMaster.common.http._service_impl import standardized_event_stream_output
 from GaussMaster.common.utils.checking import ParameterChecker
 from GaussMaster import global_vars
-from GaussMaster.multiagents.agents import dba
 from GaussMaster.multiagents.mcp_integration import (
     get_mcp_server_status,
     reload_mcp_servers,
     serialize_server_status,
     ServerStatus,
 )
+from GaussMaster.multiagents.agents import dba
+from GaussMaster.multiagents.agent_server.agents.controller import multi_agents
 from GaussMaster.multiagents.tools.dbmind_interface import retrieve_clusters_status
 from GaussMaster.server.web import data_transformer
 from GaussMaster.server.web.context_manager import switch_llm_context_decorator, current_llm
+from GaussMaster.server.web.context_manager import current_user, current_session
 from GaussMaster.server.web.data_transformer import get_history_report, diagnostic_replay, get_all_models, switch_llm, \
     update_session_cluster
 
@@ -54,6 +56,7 @@ class PlanModel(BaseModel):
     session_id: str
     mode: str
     history_len: int = 1
+    agent_name: str = None
 
 
 @request_mapping(api_prefix + "/app/intelligent-interaction", method='POST', api=True)
@@ -65,7 +68,14 @@ class PlanModel(BaseModel):
 def intelligent_interaction_chat(query: PlanModel):
     plan_model = dict(query)
     plan_model.update({'model_name': current_llm.get()})
-    return dba.interact(**plan_model)
+    if plan_model.get('agent_name'):
+        current_user.set(query.user_id)
+        current_session.set(query.session_id)
+        return multi_agents.agent_chat(**plan_model)
+
+    legacy_model = {k: plan_model.get(k) for k in
+                    ('query', 'user_id', 'session_id', 'mode', 'model_name', 'history_len')}
+    return dba.interact(**legacy_model)
 
 
 @request_mapping(api_prefix + "/clusters", method='GET', api=True)
@@ -207,7 +217,7 @@ class SearchParams(BaseModel):
     model_name: str = "pangu_cloud_sigma_unify_plugin_38b"
     lang: str = "zh"
     history_len: int = 1
-    model_config: dict = {}
+    model_config_params: dict = Field(default={}, alias="model_config")
     search_res: List[Optional[dict]] = []
     question_id: str = None
 
@@ -236,7 +246,7 @@ def infer(search_params: SearchParams = None):
         raise Exception(f'The search_params is None.')
     return data_transformer.infer(search_params.question, search_params.question_id, search_params.user_id,
                                   search_params.session_id, search_params.switch, search_params.model_name,
-                                  search_params.lang, search_params.history_len, search_params.model_config,
+                                  search_params.lang, search_params.history_len, search_params.model_config_params,
                                   search_params.search_res)
 
 
@@ -252,7 +262,7 @@ def ask_gauss(search_params: SearchParams = None):
                                       search_params.switch, search_params.vector_topk, search_params.text_topk,
                                       search_params.rerank_topk, search_params.kb_id, search_params.version,
                                       search_params.model_name, search_params.lang, search_params.history_len,
-                                      search_params.model_config)
+                                      search_params.model_config_params)
 
 
 class KLUpdateParams(BaseModel):

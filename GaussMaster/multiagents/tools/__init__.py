@@ -14,5 +14,7 @@
 from GaussMaster.common.plugins.registry import Registry
 
 base_tools = Registry()
+pipeline_tools = Registry()
 
 from ..tools import dbmind_interface
+from ..tools import intergrated_pipeline_tools

@@ -33,7 +33,7 @@ def upload_single_table(table_config, truncate_table):
     db_file = os.path.realpath(os.path.join(GAUSSMASTER_PATH, KNOWLEDGE_BASE_PATH, f_name))
     if not os.path.exists(db_file):
         raise Exception(f"db_file is not found, please check.")
-    vector_db.load_local(db_file, need_index=False, truncate_table=truncate_table)
+    vector_db.load_local(db_file, need_index=True, truncate_table=truncate_table)
 
 
 def upload_ops_knowledge_base(truncate_table=False):

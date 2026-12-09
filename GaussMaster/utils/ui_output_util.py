@@ -17,6 +17,7 @@ from GaussMaster.global_vars import LANGUAGE
 
 DONE_FLAG = {
     'type': 'progress',
+    'name': 'DONE',
     'content': 'DONE'
 }
 
@@ -33,6 +34,10 @@ def get_content_by_language(default_content):
     else:
         content = default_content.get("en", "")
     return content
+
+
+def formatter_tabs(content: list):
+    return {'type': 'tabs', 'content': content}
 
 
 def formatter_filter(name, default_content, candidate):
@@ -165,10 +170,16 @@ def formatter_button(name, question, show='', event='', text=None):
     return template
 
 
-def formatter_progress(default_content):
+def formatter_progress(default_content, name=''):
     """progress type"""
     content = get_content_by_language(default_content)
-    return {'type': 'progress', 'content': content}
+    return {'type': 'progress', 'name': name, 'content': content}
+
+
+def formatter_answer(default_content):
+    """answer type"""
+    content = get_content_by_language(default_content)
+    return {'type': 'answer', 'data': content}
 
 
 def formatter_multi_option(candidate: dict):

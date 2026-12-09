@@ -44,7 +44,9 @@ def get_access_context(name):
 
 
 current_instance = contextvars.ContextVar("current_instance")
+current_user = contextvars.ContextVar("current_user")
 current_llm = contextvars.ContextVar('current_llm')
+current_session = contextvars.ContextVar("current_session")
 
 
 def set_current_instance(user_id, session_id):

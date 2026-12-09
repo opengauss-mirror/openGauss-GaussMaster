@@ -29,7 +29,7 @@ from GaussMaster.common.http.dbmind_request import dbmind_request
 from GaussMaster.common.http.ssl import get_ssl_context
 from GaussMaster.common.metadatabase.dao import clusters
 from GaussMaster.common.plugins.param import Param
-from GaussMaster.common.utils.base import validate_return_format, adjust_timezone
+from GaussMaster.common.utils.base import validate_return_format, adjust_timezone, string_to_dict
 from GaussMaster.common.utils.checking import split_ip_port
 from GaussMaster.constants import DBMIND
 from GaussMaster.multiagents.config.agent_config import AgentRoles
@@ -39,6 +39,7 @@ from GaussMaster.multiagents.config.dbmind_config import (
     DBMIND_DETECTIONS,
     REASON_TRANSLATION,
     METRIC_2_INSPECTION_MAP,
+    METRIC_ANOMALY_CATEGORY,
     STATUS_MAP,
     METRIC_TRANSLATION,
     NODE_LEVEL_METRIC, METRIC_DIAGNOSIS_REASON_MAP
@@ -46,6 +47,7 @@ from GaussMaster.multiagents.config.dbmind_config import (
 from GaussMaster.multiagents.tools import base_tools
 from GaussMaster.multiagents.tools.utils import (
     get_data_source_flag,
+    get_sequence,
     transfer_timestamp_2_date,
     transfer_date_2_timestamp,
     generate_title
@@ -216,6 +218,8 @@ def risk_analysis(metric, warning_hours):
             target.append(formatter_graph(time_strs, values))
             return target
         except Exception:
+            logging.warning("dbmind api app/risk-analysis/%s 返回数据解析失败: %s",
+                            metric, traceback.format_exc())
             target.append(
                 formatter_str(
                     f"不能获取到关于指标{metric}在接下来{warning_hours}小时内的状况，请确认指标名是否正确"
@@ -223,6 +227,8 @@ def risk_analysis(metric, warning_hours):
             )
             return target
 
+    logging.warning("dbmind api app/risk-analysis/%s 调用失败：%s",
+                    metric, getattr(response, 'text', response))
     target.append(
         formatter_str(
             f"不能获取到关于指标{metric}在接下来{warning_hours}小时内的状况"
@@ -330,7 +336,7 @@ def _diagnose_cluster_status(diagnosis_method: str = 'logical', cluster_role: st
         from_timestamp = to_timestamp - 10 * 60 * 1000
         url = urljoin(
             global_vars.configs.get(DBMIND, "api_prefix"),
-            "summary/metrics/gaussdb_cluster_state"
+            "summary/metrics/opengauss_cluster_state"
         )
         params = {"from_timestamp": from_timestamp, "to_timestamp": to_timestamp,
                   "fetch_all": True, "regex": True}
@@ -833,7 +839,7 @@ def _alarm_uniform(alarm: dict):
     cluster_feature | diagnosis_result
     """
     alarm["history_alarm_id"] = "c_" + str(alarm["diagnosis_id"])
-    alarm["metric_name"] = "gaussdb_cluster_state"
+    alarm["metric_name"] = "opengauss_cluster_state"
     alarm["start_time"] = alarm["timestamp"]
     alarm["alarm_content"] = (
         f"{alarm['instance']}({alarm['cluster_role']}): "
@@ -906,11 +912,11 @@ def test_scene(scene, final_alarms, real_alarms, mock_list):
                 "content": f"{start_time}到{end_time}期间出现如下异常：内存使用率超过了告警上限: 70%",
                 "detail": alarm_detail
             }
-        elif scene == "gaussdb_cluster_state":
+        elif scene == "opengauss_cluster_state":
             alarm_detail = {
                 "history_alarm_id": 5003,
                 "instance": f"{current_instance.get()}",
-                "metric_name": "gaussdb_cluster_state",
+                "metric_name": "opengauss_cluster_state",
                 "start_time": start_time,
                 "end_time": end_time,
                 "alarm_content": "集群状态异常",
@@ -930,8 +936,8 @@ def test_scene(scene, final_alarms, real_alarms, mock_list):
                     "dn_writable": 0
                 })
             }
-            final_alarms["gaussdb_cluster_state"] = {
-                "metric_name": "gaussdb_cluster_state",
+            final_alarms["opengauss_cluster_state"] = {
+                "metric_name": "opengauss_cluster_state",
                 "from_timestamp": 0,
                 "content": f"{start_time}到{end_time}期间出现如下异常：集群状态异常",
                 "detail": alarm_detail
@@ -962,8 +968,8 @@ def test_scene(scene, final_alarms, real_alarms, mock_list):
                 "end_time": end_time,
                 "alarm_content": (
                     "Between 2024-06-04 13:59:00 and 2024-06-04 14:29:00 found the following "
-                    "anomalies: had 3 anomalies in metric:gaussdb_log_errors_rate, "
-                    "had 0 anomalies in metric:gaussdb_user_violation_rate."
+                    "anomalies: had 3 anomalies in metric:opengauss_log_errors_rate, "
+                    "had 0 anomalies in metric:opengauss_user_violation_rate."
                 )
             }
             final_alarms["self_security_exception"] = {
@@ -972,18 +978,18 @@ def test_scene(scene, final_alarms, real_alarms, mock_list):
                 "content": f"{start_time}到{end_time}期间出现如下异常：扫描攻击",
                 "detail": alarm_detail
             }
-        elif scene == "gaussdb_ping_lag":
+        elif scene == "opengauss_ping_lag":
             alarm_detail = {
                 "history_alarm_id": 5007,
                 "instance": "*.*.*.*",
-                "metric_name": "gaussdb_ping_lag",
+                "metric_name": "opengauss_ping_lag",
                 "metric_filter": 'to_primary_dn=True',
                 "start_time": start_time,
                 "end_time": end_time,
                 "alarm_content": "节点网络异常"
             }
-            final_alarms["gaussdb_ping_lag"] = {
-                "metric_name": "gaussdb_ping_lag",
+            final_alarms["opengauss_ping_lag"] = {
+                "metric_name": "opengauss_ping_lag",
                 "from_timestamp": 0,
                 "content": f"{start_time}到{end_time}期间出现如下异常：节点网络异常",
                 "detail": alarm_detail
@@ -1008,14 +1014,14 @@ def test_scene(scene, final_alarms, real_alarms, mock_list):
             alarm_detail = {
                 "history_alarm_id": 5009,
                 "instance": "*.*.*.*",
-                "metric_name": "gaussdb_log_ffic",
+                "metric_name": "opengauss_log_ffic",
                 "metric_filter": "instance=10.90/56/174:9183,unique_sql_id=111,debug_query_id=222",
                 "start_time": start_time,
                 "end_time": end_time,
                 "alarm_content": "出现Core Dump"
             }
             final_alarms["core_dump"] = {
-                "metric_name": "gaussdb_log_ffic",
+                "metric_name": "opengauss_log_ffic",
                 "from_timestamp": 0,
                 "content": f"{start_time}到{end_time}期间出现如下异常：数据库内核异常",
                 "detail": alarm_detail
@@ -1196,7 +1202,7 @@ def get_summary_cluster_diagnosis(from_timestamp: int, to_timestamp: int,
                        f"{alarm[idx_instance].strip()}在{alarm[idx_timestamp]}状态异常")
             alarm_detail = _alarm_uniform(dict(zip(header, alarm)))
             cluster_alarm = {
-                "metric_name": "gaussdb_cluster_state",
+                "metric_name": "opengauss_cluster_state",
                 "from_timestamp": alarm_from_timestamp,
                 "content": content,
                 "detail": alarm_detail
@@ -1453,6 +1459,9 @@ def filter_latest_alarms(all_alarms, ip_list):
         self_security_alarms = {}
         for alarm in all_alarms.get(ip):
             inspection_key = METRIC_2_INSPECTION_MAP.get(alarm.get("metric_name"))
+            if alarm.get("detail", {}).get("alarm_type") == 'SLOW_QUERY':
+                # slow sql alarms are grouped under the slow sql inspection
+                inspection_key = "slow_sql"
             if inspection_key is None:
                 continue
             if inspection_key == "self_security_exception":
@@ -1835,7 +1844,7 @@ def memory_check(latest_hours: int = None):
     get the detail of memory
     """
     params = {"latest_hours": latest_hours} if latest_hours else None
-    url = urljoin(global_vars.configs.get(DBMIND, "api_prefix"), "toolkit/memory_check")
+    url = urljoin(global_vars.configs.get(DBMIND, "api_prefix"), "app/memory-check")
     response = dbmind_request("get", url, params=params)
     target = []
 
@@ -1892,3 +1901,81 @@ def status_overview():
         "zh": "获取概览信息失败. ",
         "en": "Failed to get the overview of database. "
     })]
+
+
+def get_dbmind_from_context():
+    """get the dbmind api prefix from the current context configs"""
+    return global_vars.configs.get(DBMIND, "api_prefix")
+
+
+def get_db_device(instance, from_timestamp, to_timestamp) -> str:
+    """get the disk device where the instance data directory is located"""
+    data = get_sequence("opengauss_mount_usage", instance, from_timestamp, to_timestamp, False)
+    if data and data[0] and data[0].get('labels'):
+        device = data[0]['labels'].get('device')
+        return device
+    return ""
+
+
+@base_tools(
+    name='get_metric_anomaly',
+    description='分析时序数据指标在特定时间范围内是否有异常,或超出正常范围等',
+    params=[
+        Param(name='metric_name', description='要获取数据的指标名称', param_type='str'),
+        Param(name='start_time', description='开始时间，格式为%Y-%m-%d %H:%M:%S', param_type='str'),
+        Param(name='end_time', description='结束时间，格式为%Y-%m-%d %H:%M:%S', param_type='str'),
+        Param(name='category', description='异常类型，可选参数，根据指标特质选择最合适的异常类型，建议值选iqr类型！'
+                                           '可选范围=[iqr, threshold, increase]，未指定时按指标默认算法执行',
+              param_type='str', required=False),
+        Param(name='labels', description='指标过滤条件，格式如 source=*,target=*', param_type='str',
+              required=False)
+    ]
+)
+@validate_return_format
+def get_metric_anomaly(metric_name: str, start_time: str, end_time: str, category=None, labels=None):
+    if not isinstance(metric_name, str):
+        raise CustomToolException({
+            "zh": "get_metric_anomaly工具调用失败. 指标名称格式不正确",
+            "en": "get_metric_anomaly tool call failed. Incorrect metric_name format. "
+        })
+    if not category:
+        category = METRIC_ANOMALY_CATEGORY.get(metric_name, "iqr")
+    target = []
+    from_timestamp, to_timestamp = transfer_date_2_timestamp(start_time, end_time)
+    url = urljoin(get_dbmind_from_context(), "app/sequence-analysis")
+    params = {
+        'instance': split_ip_port(current_instance.get())[0],
+        'metric_name': metric_name,
+        'from_timestamp': from_timestamp,
+        'to_timestamp': to_timestamp,
+        'algorithm': category
+    }
+    if labels:
+        labels_dict = string_to_dict(labels)
+        labels_dict.pop(get_data_source_flag(metric_name), None)
+        if labels_dict:
+            params["labels"] = ",".join(f"{k}={v}" for k, v in labels_dict.items())
+    response = dbmind_request("get", url, params=params)
+
+    if response.status_code == 200 and 'data' in response.json():
+        data = response.json().get('data')
+    else:
+        logging.warning("dbmind api app/sequence-analysis调用失败：%s", response.text)
+        raise CustomToolException({
+            "zh": f"get_metric_anomaly工具调用失败，DBMind返回：{response.text}",
+            "en": f"get_metric_anomaly tool call failed. DBMind returned: {response.text}"
+        })
+    if not data:
+        return [formatter_str(f"指标{metric_name}在指定时间范围内未获取到任何数据，暂无法分析")]
+    for single_data in data:
+        if single_data.get("timestamps"):
+            target.append(formatter_str(f"指标{metric_name}当前状态如下图所示："))
+            title = generate_title(single_data["name"], single_data["labels"])
+            target.append(formatter_graph(single_data.get("timestamps"), single_data.get('values'), title=title))
+
+        conclusion = single_data.get('is_anomaly')
+        if conclusion:
+            target.append(formatter_str(f'{single_data.get("conclusion", "")}', color='red'))
+        else:
+            target.append(formatter_str(f'{single_data.get("conclusion", "")}'))
+    return target

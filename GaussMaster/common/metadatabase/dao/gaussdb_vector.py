@@ -19,6 +19,7 @@ from typing import List
 
 import psycopg2
 import sqlparse
+from psycopg2 import sql as psql
 
 from GaussMaster import global_vars
 from GaussMaster.common.async_executor import run_in_thread_pool, async_write_file
@@ -43,7 +44,7 @@ VECTOR_SQL_DIALECT_OPENGAUSS = 'opengauss'
 
 
 def get_vector_sql_dialect():
-    raw = (global_vars.configs.get(DB_KEY, 'vector_sql_dialect', fallback='gaussdb') or 'gaussdb').strip().lower()
+    raw = (global_vars.configs.get(DB_KEY, 'vector_sql_dialect', fallback='opengauss') or 'opengauss').strip().lower()
     if raw in ('opengauss', 'datavec', 'og'):
         return VECTOR_SQL_DIALECT_OPENGAUSS
     return VECTOR_SQL_DIALECT_GAUSSDB
@@ -358,43 +359,116 @@ class GaussDB:
         await self._batch_insert(docs)
         self._close()
 
-    async def search_vector(self, query: str, topk: int, version="", embedding_key=None, distance=2):
+    async def search_vector(self, query: str, topk: int, version="", embedding_key=None, distance=2, constraints=""):
         """Function vector search."""
         if not embedding_key:
             embedding_key = self.embedding_keys[0]
         embedding = await self.embedding_function.query_embedding(query)
-        embedding_str = [str(num) for num in embedding]
-        query_sql = self.vector_sql_backend.query_vector_literal(embedding_str)
-        dist_op = self.vector_sql_backend.distance_operator(self.distance_strategy)
-        sql = f'SELECT * FROM "{escape_double_quote(self.db_index)}" '
+        params = {
+            'text_vector': str(embedding),
+            'topk': topk
+        }
+        select_clause = psql.SQL("SELECT * FROM {}").format(psql.Identifier(self.db_index))
+        where_clause = psql.SQL("")
         if version:
-            sql += f'WHERE version=\'{escape_single_quote(version)}\' '
-        sql += (f'ORDER BY "{escape_double_quote(embedding_key + "_vector")}" '
-                f'{dist_op} {query_sql} LIMIT {topk}')
+            where_clause = psql.SQL("WHERE version = %(version)s")
+            params['version'] = version
+        constraints_clause = psql.SQL("")
+        if constraints:
+            if version:
+                constraints_clause = psql.SQL(" ").join([
+                    psql.SQL("AND"),
+                    constraints
+                ])
+            else:
+                constraints_clause = psql.SQL(" ").join([
+                    psql.SQL("WHERE"),
+                    constraints
+                ])
+        order_clause = psql.SQL("ORDER BY {} <-> %(text_vector)s LIMIT %(topk)s").format(
+            psql.Identifier(embedding_key + "_vector")
+        )
+        sql = psql.SQL(" ").join([
+            select_clause,
+            where_clause,
+            constraints_clause,
+            order_clause
+        ])
         if distance != 2:
-            cur_fields = [f'"{escape_double_quote(field)}"' for field in self.fields]
-            sql = (f'SELECT "{escape_double_quote(embedding_key + "_vector")}" '
-                   f'{dist_op} {query_sql} as dist, '
-                   f'{(",".join(cur_fields))} FROM "{escape_double_quote(self.db_index)}" '
-                   f'where dist<={distance} ORDER BY dist LIMIT {topk}')
-        check_sql_valid(sql)
+            params = {
+                'text_vector': str(embedding),
+                'distance': distance,
+                'topk': topk
+            }
+            col_fields = [psql.Identifier(field) for field in self.fields]
+            select_clause = psql.SQL("SELECT {} <-> %(text_vector)s as dist, {} FROM {}").format(
+                psql.Identifier(embedding_key + "_vector"),
+                psql.SQL(", ").join(col_fields),
+                psql.Identifier(self.db_index)
+            )
+            where_clause = psql.SQL("WHERE dist <= %(distance)s")
+            order_clause = psql.SQL("ORDER BY dist LIMIT %(topk)s")
+            sql = psql.SQL(" ").join([
+                select_clause,
+                where_clause,
+                order_clause
+            ])
         self._connect()
-        self.cur.execute(sql)
+        check_sql_valid(sql.as_string(self.mem_db_conn))
+        self.cur.execute(sql, params)
         result = self.cur.fetchall()
         self._close()
         return result
 
-    def search_text(self, query: str, topk: int, version=""):
+    def search_text(self, query: str, topk: int, version="", constraints=""):
         """Function text search."""
+        params = {
+            'topk': topk
+        }
         table_q = f'"{escape_double_quote(self.db_index)}"'
-        sql = self.vector_sql_backend.build_search_text_sql(
-            table_q, self.bm25_field, query, topk, version)
+        doc_col = self.bm25_field[0] if self.bm25_field else ''
+        select_clause = psql.SQL("SELECT /*+ no tablescan({})*/ * FROM {}").format(
+            psql.Identifier(self.db_index),
+            psql.Identifier(self.db_index)
+        )
+        where_clause = psql.SQL("")
+        if version:
+            where_clause = psql.SQL("WHERE version = %(version)s")
+            params['version'] = version
+        constraints_clause = psql.SQL("")
+        if constraints:
+            if version:
+                constraints_clause = psql.SQL(" ").join([
+                    psql.SQL("AND"),
+                    constraints
+                ])
+            else:
+                constraints_clause = psql.SQL(" ").join([
+                    psql.SQL("WHERE"),
+                    constraints
+                ])
+        # bm25 算子（GaussDB: ### / openGauss: <&>），右侧参数显式转text以匹配算子签名
+        order_clause = psql.SQL('ORDER BY {} ' + self._bm25_operator() + ' %(query)s::text desc LIMIT %(topk)s').format(
+            psql.Identifier(doc_col)
+        )
+        params['query'] = query
+        sql = psql.SQL(" ").join([
+            select_clause,
+            where_clause,
+            constraints_clause,
+            order_clause
+        ])
         self._connect()
-        check_sql_valid(sql)
-        self.cur.execute(sql)
+        check_sql_valid(sql.as_string(self.mem_db_conn))
+        self.cur.execute(sql, params)
         result = self.cur.fetchall()
         self._close()
         return result
+
+    @staticmethod
+    def _bm25_operator() -> str:
+        return '###' if getattr(get_vector_sql_backend(), 'dialect_id',
+                                VECTOR_SQL_DIALECT_GAUSSDB) == VECTOR_SQL_DIALECT_GAUSSDB else '<&>'
 
     def get_content_from_uuid(self, uuid: str):
         """Function get record from uuid."""
@@ -476,7 +550,8 @@ class GaussDB:
 
     def _connect(self):
         self.mem_db_conn = psycopg2.connect(dbname=self.db_name, user=self.db_user, password=self.db_pwd,
-                                            host=self.db_host, port=self.db_port, client_encoding="utf8")
+                                            host=self.db_host, port=self.db_port, client_encoding="utf8",
+                                            connect_timeout=10)
         self.cur = self.mem_db_conn.cursor()
 
     def _create_table(self):

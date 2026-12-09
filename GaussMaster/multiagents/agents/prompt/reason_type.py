@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from GaussMaster.multiagents.agents.prompt.reporter_prompt import LONG_TRANSACTION, GENERAL_PROMPT, \
     DISK_USAGE_GUIDANCE, MEM_USAGE_GUIDANCE, RESPONSE_TIME_GUIDANCE, RISK_OPERATION_GUIDANCE, HIGH_IO_GUIDANCE, \
-    ABNORMAL_NETWORK_GUIDANCE, CLUSTER_EXCEPTION_GUIDANCE, CPU_USAGE_GUIDANCE
+    ABNORMAL_NETWORK_GUIDANCE, CLUSTER_EXCEPTION_GUIDANCE, CPU_USAGE_GUIDANCE, CORE_DUMP_GUIDANCE
 
 
 class ReasonTypeDef(BaseModel):
@@ -70,9 +70,14 @@ class ReasonType(Enum):
         guidance=ABNORMAL_NETWORK_GUIDANCE,
     )
     CLUSTER_EXCEPTION = ReasonTypeDef(
-        name="gaussdb_cluster_state",
+        name="opengauss_cluster_state",
         desc="集群异常",
         guidance=CLUSTER_EXCEPTION_GUIDANCE,
+    )
+    CORE_DUMP = ReasonTypeDef(
+        name="core_dump",
+        desc="数据库内核异常",
+        guidance=CORE_DUMP_GUIDANCE,
     )
     GENERAL_TASK = ReasonTypeDef(
         name="other",

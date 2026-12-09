@@ -13,6 +13,7 @@
 
 """llm utils and constants"""
 from functools import wraps
+import re
 
 
 class LLMType:
@@ -22,6 +23,7 @@ class LLMType:
     CHATGLM = 'chatglm'
     BAICHUAN = 'baichuan'
     LLAMA3 = 'llama3'
+    QWEN = 'qwen'
     OPENAI_COMPATIBLE = 'openai_compatible'
 
 
@@ -78,3 +80,16 @@ def check_message(f):
         return f(*args, **kwargs)
 
     return decorate
+
+
+def general_postprocess_output(answer):
+    """postprocess the output of LLM, strip the <think>...</think> segment"""
+    pattern = '(.*?)</think>'
+    match = re.search(pattern, answer, re.DOTALL)
+    think = ""
+    if match:
+        answer = answer.replace(match.group(0), "").strip()
+        think = match.group(1)
+        if not answer:
+            answer = ""
+    return answer, think

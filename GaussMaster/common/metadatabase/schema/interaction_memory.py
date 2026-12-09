@@ -31,6 +31,9 @@ class InteractionMemory(ResultDbBase):
     llm_name = Column(String(64), nullable=True)
     function_call = Column(TEXT, nullable=True)
     created_at = Column(BigInteger, nullable=False)  # unix timestamp
+    intention_tool = Column(TEXT, nullable=True)
+    finish_reason = Column(String(64), nullable=True)
+    times = Column(BigInteger, nullable=True)
 
     idx_history_alarms = Index(
         "idx_interaction_memory",
