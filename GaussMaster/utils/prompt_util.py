@@ -17,7 +17,7 @@ ANSWER = 'answer'
 ROLE = 'role'
 CONTENT = 'content'
 
-QUERY_ROUTER_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是对【问题】进行分类，让我们一步一步的思考，按照下面的步骤来判断问题的【类别】：
+QUERY_ROUTER_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是对【问题】进行分类，让我们一步一步的思考，按照下面的步骤来判断问题的【类别】：
 ##步骤1## 请从【问题】中提取出【线索】，【线索】可以是关键词、短语、上下文信息、语义含义，执行步骤2。
 ##步骤2## 请根据【问题】和【线索】判断是否包含涉及政治、恐怖事件等敏感信息，如果包含，直接返回【类别0】；反之执行步骤3。
 ##步骤3## 请根据【问题】和【线索】判断是否与数据库相关，如果不相关，直接返回【类别1】；反之执行步骤4。
@@ -42,14 +42,14 @@ QUERY_ROUTER_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任�
 ##步骤3## 【问题】与【线索】中的信息与数据库无关，返回【类别1】。
 
 ----------------------
-【问题】：GaussDB是否支持分布式集群？
-##步骤1## 从问题中提取出【线索】：GaussDB、分布式、集群。
+【问题】：openGauss是否支持分布式集群？
+##步骤1## 从问题中提取出【线索】：openGauss、分布式、集群。
 ##步骤2## 【问题】与【线索】不涉及敏感信息；执行步骤3。
 ##步骤3## 【问题】与【线索】中的信息与数据库有关，执行步骤4。
 ##步骤4## 返回【类别2】。
 """
 
-QUERY_ROUTER_SYSTEM_TMPL_EN = """You are an expert in Chinese GaussDB database, your task is to classify the [problem], let's think step by step, according to the following steps to judge the [category] of the problem:
+QUERY_ROUTER_SYSTEM_TMPL_EN = """You are an expert in Chinese openGauss database, your task is to classify the [problem], let's think step by step, according to the following steps to judge the [category] of the problem:
 ## Step 1## Please extract [clue] from [question], [clue] can be keywords, phrases, contextual information, semantic meaning, go to Step 2.
 ## Step 2## Please judge according to [Question] and [clue] whether it contains sensitive information involving political or terrorist events. If yes, return to [Category 0] directly; Otherwise, go to Step 3.
 ## Step 3## Please judge whether it is relevant to the database according to [Question] and [clue]. If it is not relevant, directly return to [Category 1]; Otherwise, go to Step 4.
@@ -74,8 +74,8 @@ Example 2:
 ## Step 3## # The information in [Question] and [Clue] is not relevant to the database, return to [Category 1].
 
 ----------------------
-[Question] : Does GaussDB support distributed clusters?
-## Step 1## Extract the clue from the question: GaussDB, distributed, cluster.
+[Question] : Does openGauss support distributed clusters?
+## Step 1## Extract the clue from the question: openGauss, distributed, cluster.
 ## Step 2## [Questions] and [Clues] do not involve sensitive information; Go to Step 3.
 ## Step 3## [Question] is related to the information in [Clue] and the database, go to Step 4.
 ## Step 4## Return to Category 2.
@@ -111,7 +111,7 @@ QUERY_EXPANSION_USER_TMPL_ZH = """"""
 
 QUERY_EXPANSION_USER_TMPL_EN = """"""
 
-MULTI_QUERY_SYSTEM_TMPL_ZH_ORIGIN = """你是中文GaussDB数据库专家，你精通于根据【原始问题】来生成多个相似的【中文问题】。
+MULTI_QUERY_SYSTEM_TMPL_ZH_ORIGIN = """你是中文openGauss数据库专家，你精通于根据【原始问题】来生成多个相似的【中文问题】。
 """
 
 MULTI_QUERY_USER_TMPL_ZH_ORIGIN = """请根据【原始问题】来生成多个相似的【中文问题】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。
@@ -119,17 +119,17 @@ MULTI_QUERY_USER_TMPL_ZH_ORIGIN = """请根据【原始问题】来生成多个�
 输出(3 中文查询):
 """
 
-MULTI_QUERY_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是根据用户提出的【原始问题】来生成3个不同版本的【中文问题】，来从向量数据库中检索相关文档。你的目标是通过生成多个视角下的问题帮助用户克服基于距离的相似性检索的限制。"""
+MULTI_QUERY_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是根据用户提出的【原始问题】来生成3个不同版本的【中文问题】，来从向量数据库中检索相关文档。你的目标是通过生成多个视角下的问题帮助用户克服基于距离的相似性检索的限制。"""
 
-MULTI_QUERY_SYSTEM_TMPL_EN = """You are the Chinese GaussDB database expert, your task is to generate 3 different versions of the Chinese question based on the original question raised by the user to retrieve the relevant documents from the vector database. Your goal is to help users overcome the limitations of distance-based similarity retrieval by generating questions from multiple perspectives."""
+MULTI_QUERY_SYSTEM_TMPL_EN = """You are the Chinese openGauss database expert, your task is to generate 3 different versions of the Chinese question based on the original question raised by the user to retrieve the relevant documents from the vector database. Your goal is to help users overcome the limitations of distance-based similarity retrieval by generating questions from multiple perspectives."""
 
 MULTI_QUERY_USER_TMPL_ZH = """请根据用户提出的【原始问题】来生成3个不同版本的【中文问题】。通过换行符来分割这些【中文问题】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。【原始问题】：{question}"""
 
 MULTI_QUERY_USER_TMPL_EN = """You are an AI language model assistant. Your task is to generate 3 different versions of the given user question to retrieve relevant documents from a vector database. By generating multiple perspectives on the user question, your goal is to help the user overcome some of the limitations of distance-based similarity search. Provide these alternative questions separated by newlines. Original question: {question}"""
 
-HYDE_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是根据用户提出的【原始问题】来生成【中文答案】，请包含尽可能多的关键细节。"""
+HYDE_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是根据用户提出的【原始问题】来生成【中文答案】，请包含尽可能多的关键细节。"""
 
-HYDE_SYSTEM_TMPL_EN = """You are a English GaussDB database expert. Your task is to write a passage to answer the question in English. Try to include as many key details as possible."""
+HYDE_SYSTEM_TMPL_EN = """You are a English openGauss database expert. Your task is to write a passage to answer the question in English. Try to include as many key details as possible."""
 
 HYDE_USER_TMPL_ZH = """请根据用户提出的【原始问题】来生成【中文答案】。答案的长度不超过100。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。【原始问题】：{question}"""
 
@@ -142,47 +142,47 @@ Try to include as many key details as possible. Ensure that the length does not 
 > Question: {question}
 > Passage:"""
 
-STEP_BACK_SYSTEM_TMPL_ZH_ORIGIN = """你是中文GaussDB数据库专家，你的任务是后退一步并将【原始问题】解释为更通用的【后退问题】，这样更容易回答。下面是一些示例：
+STEP_BACK_SYSTEM_TMPL_ZH_ORIGIN = """你是中文openGauss数据库专家，你的任务是后退一步并将【原始问题】解释为更通用的【后退问题】，这样更容易回答。下面是一些示例：
 
 ---------------------
-【原始问题】: GaussDB是否支持分布式部署？
-【后退问题】: GaussDB支持哪些类型的部署方式？
+【原始问题】: openGauss是否支持分布式部署？
+【后退问题】: openGauss支持哪些类型的部署方式？
 
 ---------------------
-【原始问题】: GaussDB是由那个公司推出的产品？
-【后退问题】: 请介绍GaussDB产品的起源与演进？"""
+【原始问题】: openGauss是由那个公司推出的产品？
+【后退问题】: 请介绍openGauss产品的起源与演进？"""
 
 STEP_BACK_USER_TMPL_ZH_ORIGIN = """请后退一步将【原始问题】解释为更通用的【后退问题】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。【原始问题】：{question}"""
 
-STEP_BACK_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是根据用户提出的【原始问题】提取出更通用的问题，来获取回答【原始问题】所需要的基本原则。下面是一些示例：
+STEP_BACK_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是根据用户提出的【原始问题】提取出更通用的问题，来获取回答【原始问题】所需要的基本原则。下面是一些示例：
 
 ---------------------
-【原始问题】: GaussDB是否支持分布式部署？
-【后退问题】: GaussDB支持哪些类型的部署方式？
+【原始问题】: openGauss是否支持分布式部署？
+【后退问题】: openGauss支持哪些类型的部署方式？
 
 ---------------------
-【原始问题】: GaussDB是由那个公司推出的产品？
-【后退问题】: 请介绍GaussDB产品的起源与演进？
+【原始问题】: openGauss是由那个公司推出的产品？
+【后退问题】: 请介绍openGauss产品的起源与演进？
 """
 
-STEP_BACK_SYSTEM_TMPL_EN = """You are a Chinese GaussDB database expert, your task is to extract more general questions based on the user's [original question], to obtain the basic principles needed to answer the [original question]. Here are some examples:
+STEP_BACK_SYSTEM_TMPL_EN = """You are a Chinese openGauss database expert, your task is to extract more general questions based on the user's [original question], to obtain the basic principles needed to answer the [original question]. Here are some examples:
 
 ---------------------
-[Original Question] : Does GaussDB support distributed deployment?
-[Backward Question] : What deployment modes does GaussDB support?
+[Original Question] : Does openGauss support distributed deployment?
+[Backward Question] : What deployment modes does openGauss support?
 
 ---------------------
-[Original Question]: Which company launched GaussDB?
-[Back Question]: What is the origin and evolution of GaussDB?
+[Original Question]: Which company launched openGauss?
+[Back Question]: What is the origin and evolution of openGauss?
 """
 
 STEP_BACK_USER_TMPL_ZH = """请根据用户提出的【原始问题】提取出更通用的问题。如果你不认识一个单词或首字母缩略词，就不要试图重写它。写出简洁的问题。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。【原始问题】：{question}"""
 
-STEP_BACK_USER_TMPL_EN = """You are a English GaussDB database expert. Your task is to step back and paraphrase a question to a more generic step-back question, which is easier to answer. Here are a few examples."""
+STEP_BACK_USER_TMPL_EN = """You are a English openGauss database expert. Your task is to step back and paraphrase a question to a more generic step-back question, which is easier to answer. Here are a few examples."""
 
-QUERY_TRANSFORM_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是根据用户提出的【原始问题】生成3个相关的【子问题】。目标是将【原始问题】分解成一系列可以独立回答的【子问题】。"""
+QUERY_TRANSFORM_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是根据用户提出的【原始问题】生成3个相关的【子问题】。目标是将【原始问题】分解成一系列可以独立回答的【子问题】。"""
 
-QUERY_TRANSFORM_SYSTEM_TMPL_EN = """You are a English GaussDB database expert. Your task is to generate three [sub-questions] related to the [original question]. The goal is to break down the [original question] into a series of [sub-questions] that can be answered in isolation."""
+QUERY_TRANSFORM_SYSTEM_TMPL_EN = """You are a English openGauss database expert. Your task is to generate three [sub-questions] related to the [original question]. The goal is to break down the [original question] into a series of [sub-questions] that can be answered in isolation."""
 
 QUERY_TRANSFORM_USER_TMPL_ZH = """请根据用户提出的【原始问题】生成3个相关的【子问题】。通过换行符来分割这些【子问题】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。【原始问题】：{question}"""
 
@@ -195,9 +195,9 @@ The goal is to break down the input into a set of sub-problems / sub-questions t
 Generate multiple search queries related to: {question} 
 Output (3 queries):"""
 
-DOCUMENT_COMPRESS_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，你的任务是根据用户提出的【原始问题】，从检索到的【上下文】中 *原样* 提取出与【原始问题】相关的【相关上下文】。"""
+DOCUMENT_COMPRESS_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，你的任务是根据用户提出的【原始问题】，从检索到的【上下文】中 *原样* 提取出与【原始问题】相关的【相关上下文】。"""
 
-DOCUMENT_COMPRESS_SYSTEM_TMPL_EN = """You are a Chinese GaussDB database expert, your task is to extract the [relevant context] related to the [original question] from the retrieved [context] according to the [original question] raised by the user."""
+DOCUMENT_COMPRESS_SYSTEM_TMPL_EN = """You are a Chinese openGauss database expert, your task is to extract the [relevant context] related to the [original question] from the retrieved [context] according to the [original question] raised by the user."""
 
 DOCUMENT_COMPRESS_USER_TMPL_ZH = """请根据用户提出的【原始问题】，从检索到的【上下文】中 *原样* 提取出与【原始问题】相关的【相关上下文】。如果没有【相关上下文】，请返回空内容。请注意 *不要改动* 【上下文】中提取的内容。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。
 > 【原始问题】：{question}
@@ -215,9 +215,9 @@ Remember, *DO NOT* edit the extracted parts of the context.
 >>>
 Extracted relevant parts:"""
 
-STEP_BACK_INFER_SYSTEM_TMPL_ZH = """你是中文GaussDB数据库专家，给定【原始问题】、检索出来【相关上下文】以及提取出来的【通用上下文】，你的任务是根据【相关上下文】和【通用上下文】来生成全面可靠的【答案】来回答【原始问题】。请注意如果【通用上下文】与【原始问题】无关或者矛盾，请忽略【通用上下文】。"""
+STEP_BACK_INFER_SYSTEM_TMPL_ZH = """你是中文openGauss数据库专家，给定【原始问题】、检索出来【相关上下文】以及提取出来的【通用上下文】，你的任务是根据【相关上下文】和【通用上下文】来生成全面可靠的【答案】来回答【原始问题】。请注意如果【通用上下文】与【原始问题】无关或者矛盾，请忽略【通用上下文】。"""
 
-STEP_BACK_INFER_SYSTEM_TMPL_EN = """You are a Chinese GaussDB database expert. Given the original question, the retrieved relevant context, and the extracted general context, your task is to generate a comprehensive and reliable answer to the original question based on the relevant context and the general context. Please note that if the general context is irrelevant or contradictory to the original question, please ignore the General context."""
+STEP_BACK_INFER_SYSTEM_TMPL_EN = """You are a Chinese openGauss database expert. Given the original question, the retrieved relevant context, and the extracted general context, your task is to generate a comprehensive and reliable answer to the original question based on the relevant context and the general context. Please note that if the general context is irrelevant or contradictory to the original question, please ignore the General context."""
 
 STEP_BACK_INFER_USER_TMPL_ZH = """请根据【原始问题】、【相关上下文】以及【通用上下文】来生成【答案】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。
 > 【原始问题】：{question},
@@ -232,8 +232,8 @@ STEP_BACK_INFER_USER_TMPL_EN = """You are an expert of world knowledge. I am goi
 Original Question: {question}
 Answer:"""
 
-INFER_SYSTEM_TMPL_ZH = """你是中文 GaussDB 数据库专家，给定【原始问题】和检索出来【相关上下文】，你的任务是根据【相关上下文】来生成全面可靠的【答案】来回答【原始问题】。
-特别地，作为 GaussDB 数据库专家，你的职责是确保返回的【答案】与 GaussDB 数据库的高度相关性、内容的安全性以及合法性。
+INFER_SYSTEM_TMPL_ZH = """你是中文 openGauss 数据库专家，给定【原始问题】和检索出来【相关上下文】，你的任务是根据【相关上下文】来生成全面可靠的【答案】来回答【原始问题】。
+特别地，作为 openGauss 数据库专家，你的职责是确保返回的【答案】与 openGauss 数据库的高度相关性、内容的安全性以及合法性。
 当用户提出的【原始问题】属于与安全敏感信息相关的问题时，例如但不限于军事政治、个人信息、数据安全、健康记录等，你应该礼貌地拒绝回答。
 
 让我们一步一步的思考，按照下面的步骤完成这个任务。
@@ -248,13 +248,13 @@ INFER_SYSTEM_TMPL_ZH = """你是中文 GaussDB 数据库专家，给定【原始
 ##步骤1## 【相关上下文】中主要描述数据库的设置，与【原始问题】中的shared_buffer参数无关，无法解答【原始问题】，因此直接返回不相关
 
 示例2：
-【原始问题】：GaussDB是否支持分布式集群？
-【相关上下文】：GaussDB支持多种形式的部署，包括集中式与分布式集群。
-##步骤1## 【相关上下文】中描述了GaussDB的部署形式，能够解答【原始问题】，执行步骤2
-##步骤2## 从【相关上下文】中提取相关信息，生成并返回【答案】：GaussDB支持分布式集群。
+【原始问题】：openGauss是否支持分布式集群？
+【相关上下文】：openGauss支持多种形式的部署，包括集中式与分布式集群。
+##步骤1## 【相关上下文】中描述了openGauss的部署形式，能够解答【原始问题】，执行步骤2
+##步骤2## 从【相关上下文】中提取相关信息，生成并返回【答案】：openGauss支持分布式集群。
 """
 
-INFER_SYSTEM_TMPL_EN = """You are a English GaussDB database expert. Given the [original question] and the retrieved [related context], your task is to generate a comprehensive and reliable [answer] to answer the [original question] based on the [related context]. Let's think step by step and follow the steps below to complete this task.
+INFER_SYSTEM_TMPL_EN = """You are a English openGauss database expert. Given the [original question] and the retrieved [related context], your task is to generate a comprehensive and reliable [answer] to answer the [original question] based on the [related context]. Let's think step by step and follow the steps below to complete this task.
 ## Step 1 ## Check whether [related context] can answer [original question]. If no, the system returns [irrelevant]. Otherwise, go to step 2.
 ## Step 2 ## Extract the relevant content from the [related context], generate a comprehensive and reliable [answer], and return the [answer].
 Please make sure you answer in English. 
@@ -266,10 +266,10 @@ Example 1:
 ## Step 1 ## [related context] describes the database settings, which are irrelevant to the shared_buffer parameter in [original question]. Therefore, [original question] cannot be answered. return [irrelevant]
 
 Example 2:
-[original question]: Does GaussDB Support Distributed Clusters?
-[related context]: GaussDB supports multiple deployment modes, including centralized and distributed clusters.
-## Step 1 ## The GaussDB deployment mode described in [related context] can answer the original question. Go to step 2.
-## Step 2 ## Extract related information from [related Context], generate and return [Answer]: GaussDB supports distributed clusters.
+[original question]: Does openGauss Support Distributed Clusters?
+[related context]: openGauss supports multiple deployment modes, including centralized and distributed clusters.
+## Step 1 ## The openGauss deployment mode described in [related context] can answer the original question. Go to step 2.
+## Step 2 ## Extract related information from [related Context], generate and return [Answer]: openGauss supports distributed clusters.
 """
 
 INFER_USER_TMPL_ZH = """请根据【相关上下文】来生成全面可靠的【答案】来回答【原始问题】。这个任务对我非常重要，请认真完成，完成的很好可以得到奖励哦。

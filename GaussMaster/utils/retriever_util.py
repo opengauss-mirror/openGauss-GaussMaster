@@ -47,9 +47,10 @@ def union_adjacent_text(prev_text, text):
 class OnlineEmbedding():
     """Class representing online embedding"""
 
-    def __init__(self, url, ssl_context, api_key=None):
+    def __init__(self, url, ssl_context, api_key=None, model_name=None):
         self.url = url
         self.ssl_context = ssl_context
+        self.model_name = model_name
         self.headers = {'Content-Type': 'application/json'}
         if api_key:
             self.headers['Authorization'] = f'Bearer {api_key}'
@@ -68,18 +69,34 @@ class OnlineEmbedding():
         """Function get query dimensions"""
         return 1024
 
+    def _is_openai_compatible(self):
+        return self.url.split('?')[0].rstrip('/').lower().endswith('/embeddings')
+
     async def __embedding(self, queries):
         """Function excute embedding"""
-        data = {
-            "query": queries
-        }
+        if self._is_openai_compatible():
+            data = {
+                "model": self.model_name,
+                "input": queries
+            }
+        else:
+            data = {
+                "query": queries
+            }
         try:
             with ThreadPoolExecutor() as pool:
                 with create_requests_session(ssl_context=self.ssl_context) as session:
                     embedding_response = functools.partial(
                         session.post, url=self.url, data=json.dumps(data), headers=self.headers)
                     response = await asyncio.get_running_loop().run_in_executor(pool, embedding_response)
+                    if response.status_code != 200:
+                        raise Exception(f'status code {response.status_code}, response {response.text[:200]}')
                     response = response.json()
+                    if self._is_openai_compatible():
+                        items = response.get('data') if isinstance(response, dict) else None
+                        if not isinstance(items, list) or not items:
+                            raise Exception(f'unexpected response {str(response)[:200]}')
+                        return [item['embedding'] for item in sorted(items, key=lambda x: x.get('index', 0))]
                     return response
         except Exception as e:
             raise Exception(f'embedding service is not accessable, because {e}') from e
@@ -88,25 +105,44 @@ class OnlineEmbedding():
 class OnlineReranker():
     """Class representing online reranker"""
 
-    def __init__(self, url, ssl_context, api_key=None):
+    def __init__(self, url, ssl_context, api_key=None, model_name=None):
         self.url = url
         self.ssl_context = ssl_context
+        self.model_name = model_name
         self.headers = {'Content-Type': 'application/json'}
         if api_key:
             self.headers['Authorization'] = f'Bearer {api_key}'
 
+    def _is_openai_compatible(self):
+        return self.url.split('?')[0].rstrip('/').lower().endswith('/rerank')
+
     async def compute_score(self, pairs):
         """Function compute scores of pairs"""
-        data = {
-            "pairs": pairs
-        }
+        if self._is_openai_compatible():
+            data = {
+                "model": self.model_name,
+                "query": pairs[0][0] if pairs else '',
+                "documents": [pair[1] for pair in pairs]
+            }
+        else:
+            data = {
+                "pairs": pairs
+            }
         try:
             with ThreadPoolExecutor() as pool:
                 with create_requests_session(ssl_context=self.ssl_context) as session:
                     rerank_response = functools.partial(
                         session.post, url=self.url, data=json.dumps(data), headers=self.headers)
                     response = await asyncio.get_running_loop().run_in_executor(pool, rerank_response)
+                    if response.status_code != 200:
+                        raise Exception(f'status code {response.status_code}, response {response.text[:200]}')
                     response = response.json()
+                    if self._is_openai_compatible():
+                        items = response.get('results') if isinstance(response, dict) else None
+                        if not isinstance(items, list):
+                            raise Exception(f'unexpected response {str(response)[:200]}')
+                        items = sorted(items, key=lambda x: x.get('index', 0))
+                        return [item['relevance_score'] for item in items]
                     return response
         except Exception as e:
             raise Exception(f'reranker service is not accessible, because {e}') from e
@@ -144,14 +180,14 @@ class BaseRetriever():
         self.gaussdb = gaussdb
         self.reranker = reranker
 
-    async def search_vector_result_gaussdb(self, query, topk=3, version=""):
+    async def search_vector_result_gaussdb(self, query, topk=3, version="", constraints=""):
         """search vector result gaussdb"""
-        results = await self.gaussdb.search_vector(query, topk, version)
+        results = await self.gaussdb.search_vector(query, topk, version, constraints=constraints)
         return results
 
-    def search_text_result_gaussdb(self, query, topk=3, version=""):
+    def search_text_result_gaussdb(self, query, topk=3, version="", constraints=""):
         """search text result gaussdb"""
-        results = self.gaussdb.search_text(query, topk, version)
+        results = self.gaussdb.search_text(query, topk, version, constraints=constraints)
         return results
 
     def get_reranker_pairs(self, query, vector_result, text_result):
@@ -164,13 +200,17 @@ class BaseRetriever():
             pairs.append(pair)
         return pairs, dedup_list
 
-    async def get_sorted_results(self, query, vector_result, text_result):
+    async def get_sorted_results(self, query, vector_result, text_result, text_field='text'):
         """get sorted results"""
-        dedup_list = list(set(vector_result + text_result))
+        dedup_list = []
+        combine = vector_result + text_result
+        for row in combine:
+            if row not in dedup_list:
+                dedup_list.append(row)
         column_list = self.gaussdb.cols
         pairs = []
         for result in dedup_list:
-            pair = [query, result[column_list.index('text')]]
+            pair = [query, result[column_list.index(text_field)]]
             pairs.append(pair)
         if not pairs:
             return [], []
@@ -183,9 +223,10 @@ class BaseRetriever():
         sorted_scores, sorted_answer_list = [list(x) for x in sort_result]
         return sorted_scores, sorted_answer_list
 
-    async def reranker_search_result(self, query, vector_result, text_result, topk=3):
+    async def reranker_search_result(self, query, vector_result, text_result, topk=3, text_field='text'):
         """reranker search result"""
-        sorted_scores, sorted_answer_list = await self.get_sorted_results(query, vector_result, text_result)
+        sorted_scores, sorted_answer_list = await self.get_sorted_results(query, vector_result, text_result,
+                                                                           text_field)
         res_score_list = []
         res_ans_list = []
         for index, answer in enumerate(sorted_answer_list):

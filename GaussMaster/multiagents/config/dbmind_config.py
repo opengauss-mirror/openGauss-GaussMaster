@@ -14,7 +14,7 @@ DBMIND_DETECTIONS = {
     "disk_usage": {
         "name": "磁盘使用率",
         "anomaly_name": "磁盘使用率过高",
-        "related_metrics": ["gaussdb_mount_usage", "os_disk_usage"]
+        "related_metrics": ["opengauss_mount_usage", "os_disk_usage"]
     },
     "os_disk_io_exception": {
         "name": "磁盘IO延迟等待",
@@ -24,12 +24,12 @@ DBMIND_DETECTIONS = {
     "os_cpu_user_usage": {
         "name": "CPU使用率",
         "anomaly_name": "CPU使用率过高",
-        "related_metrics": ["os_cpu_user_usage", "gaussdb_process_cpu_usage"]
+        "related_metrics": ["os_cpu_user_usage", "opengauss_cpu_usage"]
     },
     "os_mem_usage": {
         "name": "内存使用率",
         "anomaly_name": "内存使用率过高",
-        "related_metrics": ["os_mem_usage", "gaussdb_process_mem_usage"]
+        "related_metrics": ["os_mem_usage", "opengauss_process_mem_usage"]
     },
     "self_security_exception": {
         "name": "用户高危操作",
@@ -48,20 +48,20 @@ DBMIND_DETECTIONS = {
         "anomaly_name": "数据库存在超长事务",
         "related_metrics": ["pg_long_transaction_count"]
     },
-    "gaussdb_ping_lag": {
+    "opengauss_ping_lag": {
         "name": "节点网络状态",
         "anomaly_name": "数据库节点间网络异常",
-        "related_metrics": ["gaussdb_ping_lag", "gaussdb_ping_packet_rate"]
+        "related_metrics": ["opengauss_ping_lag", "opengauss_ping_packet_rate"]
     },
-    "gaussdb_cluster_state": {
+    "opengauss_cluster_state": {
         "name": "集群状态",
         "anomaly_name": "数据库节点状态异常",
-        "related_metrics": ["gaussdb_cluster_state"]
+        "related_metrics": ["opengauss_cluster_state"]
     },
     "core_dump": {
         "name": "数据库内核异常",
         "anomaly_name": "数据库内核异常",
-        "related_metrics": ["gaussdb_log_ffic"]
+        "related_metrics": ["opengauss_log_ffic"]
     },
     "slow_sql": {
         "name": "慢sql",
@@ -76,19 +76,51 @@ for inspection_key, inspection_detail in DBMIND_DETECTIONS.items():
     for metric in inspection_detail['related_metrics']:
         METRIC_2_INSPECTION_MAP[metric] = inspection_key
 
+
+def alarm_to_inspection_key(alarm: dict):
+    if alarm.get('alarm_type') == 'SLOW_QUERY' or \
+            (alarm.get('detail') or {}).get('alarm_type') == 'SLOW_QUERY':
+        return 'slow_sql'
+    return METRIC_2_INSPECTION_MAP.get(alarm.get('metric_name', '').split(',', 1)[0])
+
 # 自安全场景：场景名->相关指标
 SCENARIO_MAP = {
-    'scanning_attack': ['gaussdb_log_errors_rate', 'gaussdb_user_violation_rate'],
-    'brute_force_login_attack': ['gaussdb_invalid_logins_rate', 'gaussdb_user_locked_rate'],
-    'user_violation_attack': ['gaussdb_user_violation_rate']
+    'scanning_attack': ['opengauss_log_errors_rate', 'opengauss_user_violation_rate'],
+    'brute_force_login_attack': ['opengauss_invalid_logins_rate', 'opengauss_user_locked_rate'],
+    'user_violation_attack': ['opengauss_user_violation_rate']
 }
 
 NODE_LEVEL_METRIC = {
     "load_average1",
-    "gaussdb_cpu_usage",
+    "opengauss_cpu_usage",
     "non_db_mem_usage",
     "xlog_setting_margin",
+    "opengauss_user_process_cpu_usage",
+    "opengauss_user_thread_cpu_usage",
+    "opengauss_user_process_io_load",
+    "opengauss_user_thread_io_load",
 }
+
+# 指标默认异常检测算法映射，get_metric_anomaly工具的category参数默认值来源；
+# 未在此映射中的指标默认使用 iqr 算法。
+METRIC_ANOMALY_CATEGORY = {
+    "os_network_bandwidth_usage": "threshold",
+    "os_disk_ioutils": "threshold",
+    "os_disk_await": "threshold",
+
+    "pg_thread_pool_rate": "threshold",
+    "statement_responsetime_percentile_p95": "threshold",
+    "statement_responsetime_percentile_p80": "threshold",
+
+    "opengauss_process_leaked_fds": "threshold",
+
+    "opengauss_user_process_cpu_usage": "iqr",
+    "opengauss_user_thread_cpu_usage": "iqr",
+    "opengauss_user_process_io_load": "iqr",
+    "opengauss_user_thread_io_load": "iqr"
+}
+
+
 
 REASON_TRANSLATION = {
     # 自安全场景
@@ -109,7 +141,7 @@ REASON_TRANSLATION = {
     "memory_heavy_writing": "未落盘脏页数过高",
     "disk_io_delay": "io延时高",
     "workload_rise": "负荷持续上升",
-    "high_gaussdb_xlog_count": "xlog堆积",
+    "high_xlog_count": "xlog堆积",
     "other_memory_rise": "其他内存上涨",
     "non_db_memory_rise": "非数据库进程内存泄露",
     "massive_login_denies": "大量登录失败",
@@ -133,41 +165,45 @@ REASON_TRANSLATION = {
 
 METRIC_TRANSLATION = {
     # 自安全场景
-    "gaussdb_total_connection": "并发连接数",
+    "opengauss_total_connection": "并发连接数",
     "oldestxmin_increase": "oldestxmin相比于12小时前的增长量",
-    "gaussdb_log_errors_rate": "SQL执行错误率",
-    "gaussdb_user_violation_rate": "用户越权率",
-    "gaussdb_invalid_logins_rate": "无效登录率",
-    "gaussdb_user_locked_rate": "用户锁定率",
-    "gaussdb_db_size_total_increase": "数据库总大小相比于1h前的增长量",
+    "opengauss_log_errors_rate": "SQL执行错误率",
+    "opengauss_user_violation_rate": "用户越权率",
+    "opengauss_invalid_logins_rate": "无效登录率",
+    "opengauss_user_locked_rate": "用户锁定率",
+    "opengauss_database_increase_amplitude": "数据库总大小相比于1h前的增长量",
     # 根因分析
-    "gaussdb_qps_by_instance": "数据库事务数",
+    "opengauss_qps_by_instance": "数据库事务数",
     "os_network_receive_bytes": "网络下载量",
     "os_network_transmit_bytes": "网络上传量",
     "pg_total_memory_detail_mbytes": "数据库pg_total_memory_detail视图",
     "os_disk_io_read_delay": "磁盘io读延迟",
     "os_disk_io_write_delay": "磁盘io写延迟",
-    "gaussdb_active_connection": "数据库活跃连接数",
+    "opengauss_active_connection": "数据库活跃连接数",
     "pg_sql_count_insert": "insert语句数量",
     "pg_sql_count_update": "update语句数量",
-    "gaussdb_process_cpu_usage": "数据库进程cpu使用率",
+    "opengauss_cpu_usage": "数据库进程cpu使用率",
     "os_disk_ioutils": "磁盘io使用率",
     "os_disk_await": "平均磁盘读写等待时长",
     "pg_long_transaction_count": "长事务",
     "xlog_margin": "设置的xlog数量与实际xlog数量之差",
-    "gaussdb_log_login_denied": "数据库用户登陆失败",
-    "gaussdb_log_dead_lock_count": "死锁日志",
-    "gaussdb_log_lock_wait_timeout": "等锁超时日志",
+    "opengauss_log_login_denied": "数据库用户登陆失败",
+    "opengauss_log_deadlock_count": "死锁日志",
+    "opengauss_log_lock_wait_timeout": "等锁超时日志",
     "lsn_margin": "最早的xlog的lsn与xlog回收点之差",
     "replication_lsn_margin": "逻辑复制槽的lsn与最早的xlog的lsn之差",
     "xlog_setting_margin": "xlog所在磁盘容量超出设置的xlog上限的KB数",
     "non_db_mem_usage": "非数据库进程内存使用率",
-    "gaussdb_ping_lag": "数据库节点网络延迟",
+    "opengauss_ping_lag": "数据库节点网络延迟",
     "os_cpu_user_usage": "cpu使用率",
     "os_mem_usage": "内存使用率",
+    "opengauss_user_process_cpu_usage": "数据库进程CPU使用率",
+    "opengauss_user_thread_cpu_usage": "数据库线程CPU使用率",
+    "opengauss_user_process_io_load": "数据库进程IO负载",
+    "opengauss_user_thread_io_load": "数据库线程IO负载",
     "statement_responsetime_percentile_p80": "语句执行时间的80分位数",
     "statement_responsetime_percentile_p95": "语句执行时间的95分位数",
-    "gaussdb_log_recycle_lsn": "xlog日志回收的lsn",
+    "opengauss_log_recycle_lsn": "xlog日志回收的lsn",
 }
 
 FEATURE_MAP = {
@@ -284,15 +320,60 @@ STATUS_MAP = {
 METRIC_DIAGNOSIS_REASON_MAP = {
     "os_cpu_user_usage": ["high_cpu_usage"],
     "pg_thread_pool_rate": ["high_thread_pool_rate"],
-    "gaussdb_mount_usage": ["high_disk_usage"],
+    "opengauss_mount_usage": ["high_disk_usage"],
     "os_disk_usage": ["high_disk_usage"],
     "os_mem_usage": ["high_dynamic_mem_usage", "high_shared_mem_usage", "mem_leak"],
     "os_disk_await": ["high_io_delay"],
     "xlog_margin": ["high_xlog_count"],
     "pg_long_transaction_count": ["long_transaction"],
-    "gaussdb_log_deadlock_count": ["lock_conflict"],
-    "gaussdb_log_lock_wait_timeout": ["lock_conflict"],
-    "gaussdb_log_ffic": ["core_dump"],
+    "opengauss_log_deadlock_count": ["lock_conflict"],
+    "opengauss_log_lock_wait_timeout": ["lock_conflict"],
+    "opengauss_log_ffic": ["core_dump"],
     "statement_responsetime_percentile_p80": ["shift_response_time"],
     "statement_responsetime_percentile_p95": ["shift_response_time"]
+}
+
+# 暂时添加巡检项中的指标
+METRICS = {
+    # 系统资源
+    'resource expert': {"os_cpu_user_usage": "用户整体CPU使用率",
+                        "os_disk_usage": "系统磁盘占用率",
+                        "os_mem_usage": "内存使用率",
+                        "dynamic_used_rate": "动态内存使用率",
+                        "os_disk_ioutils": "磁盘IO使用率",
+                        "os_disk_await": "磁盘平均读写时延",
+                        "os_disk_io_read_delay": "磁盘读IO时延",
+                        "opengauss_cpu_usage": "数据库进程CPU使用率",
+                        "opengauss_process_cpu_usage": "数据库进程CPU使用率",
+                        "opengauss_cpu_time": "数据库进程CPU时间",
+                        "opengauss_process_mem_usage": "数据库进程内存使用率",
+                        "opengauss_process_leaked_fds": "数据库进程文件句柄泄漏数",
+                        "os_cpu_system_usage": "系统内核态CPU使用率",
+                        "os_cpu_iowait_usage": "CPU等待IO时间占比",
+
+
+                        "opengauss_ping_lag": "网络延迟,可用于分析网络流量",
+                        "opengauss_ping_packet_rate": "网络丢包率,可用于分析网络流量",
+                        "os_network_bandwidth_usage": "网络带宽使用率或传输速率,可用于分析网络流量",
+                        "opengauss_active_connection": "活跃会话数，在线会话数",
+                        "opengauss_user_login": "每秒用户登录次数,可用于表示当前连接数,并发连接数",
+                        "opengauss_user_logout": "每秒用户登出次数",
+                        "pg_thread_pool_rate": "线程池使用率",
+                        "pg_long_transaction_count": "长事务",
+                        "opengauss_qps_by_instance": "数据库QPS指标",
+                        "opengauss_user_process_cpu_usage": "数据库进程CPU使用率(用户级top进程)",
+                        "opengauss_user_thread_cpu_usage": "数据库线程CPU使用率(用户级top线程)",
+                        "opengauss_user_process_io_load": "数据库进程IO负载(kb/s,用户级top进程)",
+                        "opengauss_user_thread_io_load": "数据库线程IO负载(kb/s,用户级top线程)",
+                        "statement_responsetime_percentile_p80": "语句执行时间的80分位数",
+                        "statement_responsetime_percentile_p95": "语句执行时间的95分位数"},
+    # 数据库资源
+    "component expert": {},
+
+    "storage expert": {},
+    "hardware expert": {},
+    "business expert": {},
+    "cluster expert": {},
+    "security expert": {}
+
 }

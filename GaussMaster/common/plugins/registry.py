@@ -64,6 +64,23 @@ class Registry(dict):
         """all"""
         return self._dict
 
+    @property
+    def desc(self) -> str:
+        """get descriptions of all tools"""
+        available_tools = []
+        for _, tool in self._dict.items():
+            if tool.__description__ and tool.__func_name__:
+                available_tools.append(tool.__description__ + ": " + tool.__func_name__)
+        available_tools_desc = '\n'.join(available_tools)
+        return available_tools_desc
+
+    def get_spec_desc(self, func_name):
+        """get description of specific tool"""
+        for name, tool in self._dict.items():
+            if func_name == name:
+                return tool.__description__
+        return ""
+
     def get(self, key, default_value=None):
         """get"""
         if key in self._dict:
@@ -108,6 +125,32 @@ class Registry(dict):
                 detail['arguments'] = [item.to_dict for item in params] if params else []
             return detail
 
+        def detail_dict_openapi(func_name: str, desc: str, params: list):
+            """return tool detail description in openapi specification"""
+            arguments = [item.to_dict for item in params] if params else []
+            properties = {}
+            required = []
+            for argument in arguments:
+                if argument.get("required", True):
+                    required.append(argument.get("name"))
+                properties[argument.get("name")] = {
+                    "type": argument.get("type", ""),
+                    "description": argument.get("description", "")
+                }
+            detail = {
+                "type": "function",
+                "function": {
+                    "name": func_name,
+                    "description": desc,
+                    "parameters": {
+                        "type": "object",
+                        "properties": properties
+                    },
+                    "required": required
+                }
+            }
+            return detail
+
         def decorator(target):
             """add additional attribute for registered tool"""
             target.__func_name__ = name
@@ -117,6 +160,7 @@ class Registry(dict):
             target.__detail_with_param_dict__ = detail_dict(name, description, param_list)
             target.__detail_without_param_str__ = detail_str(name, description, param_list, False)
             target.__detail_without_param_dict__ = detail_dict(name, description, param_list, False)
+            target.__detail_openapi__ = detail_dict_openapi(name, description, param_list)
 
             def add_item(key, value):
                 if key in self._dict:

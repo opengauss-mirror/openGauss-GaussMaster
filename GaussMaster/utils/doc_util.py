@@ -60,7 +60,7 @@ def get_extra_info(root, srcfile):
     """Function set field for knowledge."""
     info_dict = {}
 
-    info_dict['field'] = 'GaussDB'
+    info_dict['field'] = 'openGauss'
     info_dict['sub_field'] = 'kernel'
     info_dict['doc_location'] = srcfile
     # need change to pargraph title

@@ -38,6 +38,7 @@ class AutoSession(requests.Session):
         # 登录并获取Token
         ssl = True if self.login_url.startswith('https://') else False
         ca_params = get_ca_params() if ssl else {}
+        ca_params.setdefault('headers', {}).update({'Content-Type': 'application/json'})
         with create_requests_session(ssl_context=get_ssl_context()) as session:
             response = session.request('POST', self.login_url, data=json.dumps(self.credentials),
                                        **ca_params)

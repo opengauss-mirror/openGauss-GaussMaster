@@ -9,6 +9,7 @@
 # See the Mulan PSL v2 for more details.
 
 import asyncio
+import inspect
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import Callable, TypeVar
@@ -38,3 +39,11 @@ async def run_in_thread_pool(func: Callable[P, T], *args: P.args):
 async def async_write_file(path, data):
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, lambda: open(path, "wb").write(data))
+
+
+async def invoke_tool(func: Callable[P, T], **kwargs: P.kwargs) -> T:
+    is_async = inspect.iscoroutinefunction(func) or \
+        inspect.iscoroutinefunction(getattr(func, "__call__", None))
+    if is_async:
+        return await func(**kwargs)
+    return await asyncio.to_thread(func, **kwargs)

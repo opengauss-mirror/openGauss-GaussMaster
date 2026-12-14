@@ -55,7 +55,7 @@ def get_data_source_flag(metric_name):
     node exporter and this metric uses the label `instance`
     to indicate where the metric comes from and this label name
     is also Prometheus default. But another
-    metric `gaussdb_blks_hit_ratio` uses `from_instance` to
+    metric `opengauss_blks_hit_ratio` uses `from_instance` to
     indicate the same meaning.
 
     Therefore, this function defines some rules to tell
@@ -63,15 +63,15 @@ def get_data_source_flag(metric_name):
     """
     instance_flag_prefixes = (
         'node_',  # from node_exporter
-        'gaussdb_cluster_',  # from cmd_exporter cmd_module
-        'gaussdb_process_',  # from cmd_exporter cmd_module
-        'gaussdb_ping_',  # from cmd_exporter cmd_module
-        'gaussdb_mount_',  # from cmd_exporter cmd_module
-        'gaussdb_xlog_',  # from cmd_exporter cmd_module
-        'gaussdb_nic_',  # from cmd_exporter cmd_module
-        'gaussdb_log_',  # from cmd_exporter log_module
+        'opengauss_cluster_',  # from cmd_exporter cmd_module
+        'opengauss_process_',  # from cmd_exporter cmd_module
+        'opengauss_ping_',  # from cmd_exporter cmd_module
+        'opengauss_mount_',  # from cmd_exporter cmd_module
+        'opengauss_xlog_',  # from cmd_exporter cmd_module
+        'opengauss_nic_',  # from cmd_exporter cmd_module
+        'opengauss_log_',  # from cmd_exporter log_module
     )
-    if metric_name.strip() == 'gaussdb_log_errors_rate':
+    if metric_name.strip() == 'opengauss_log_errors_rate':
         return DISTINGUISHING_INSTANCE_LABEL
     if metric_name.strip().startswith(instance_flag_prefixes):
         return EXPORTER_INSTANCE_LABEL

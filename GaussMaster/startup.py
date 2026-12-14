@@ -61,6 +61,14 @@ gauss_master_should_exit = False
 _http_service = HttpService()
 
 
+def initialize_agent_components():
+    """initialize components associated with agent"""
+    from GaussMaster.multiagents.agent_server.agents.manager import initialize_agents
+    from GaussMaster.multiagents.tools import base_tools, pipeline_tools
+    global_vars.tools_registry = {**base_tools.all, **pipeline_tools.all}
+    global_vars.agent_manager = initialize_agents()
+
+
 def load_env_files_from_conf_dir(confpath: str) -> None:
     """Load KEY=VALUE from conf/.env or conf/local.env into os.environ (setdefault, does not override)."""
     for filename in ('.env', 'local.env'):
@@ -309,13 +317,27 @@ def validate_ssl_config(section):
         if '' in (ssl_certfile, ssl_keyfile, ssl_ca_file) or \
                 None in (ssl_certfile, ssl_keyfile, ssl_ca_file) or \
                 '(NULL)' in (ssl_certfile.upper(), ssl_keyfile.upper(), ssl_ca_file.upper()):
-            if not api_prefix:
-                raise ValueError(f"When 'ssl' of {section} is True, "
-                                 f"all of 'ssl_certfile', 'ssl_keyfile', "
-                                 f"'ssl_ca_file' must be provided.")
-            raise ValueError(f"When 'api_prefix' of {section} starts with 'https://', "
-                             f"all of 'ssl_certfile', 'ssl_keyfile', "
-                             f"'ssl_ca_file' must be provided.")
+            # Missing certificate paths only degrade to a warning so that a
+            # fresh deployment with the default template (ssl = true and
+            # (null) cert placeholders) can still start; the insecure channel
+            # is already flagged by the api_prefix warnings above.
+            message = (f"When 'api_prefix' of {section} starts with 'https://', "
+                       f"all of 'ssl_certfile', 'ssl_keyfile', "
+                       f"'ssl_ca_file' must be provided."
+                       if api_prefix else
+                       f"When 'ssl' of {section} is True, "
+                       f"all of 'ssl_certfile', 'ssl_keyfile', "
+                       f"'ssl_ca_file' must be provided.")
+            utils.cli.write_to_terminal(
+                f"WARN: SSL is enabled for {section} but the certificate "
+                f"files are incomplete. {message} GaussMaster will keep "
+                f"running without a valid TLS configuration.", color='yellow')
+            return
+        if not os.path.isfile(ssl_certfile) or not os.path.isfile(ssl_keyfile) \
+                or not os.path.isfile(ssl_ca_file):
+            raise ValueError(f"The ssl certificate files of {section} do not exist. "
+                             f"Please check 'ssl_certfile', 'ssl_keyfile' and "
+                             f"'ssl_ca_file'.")
         if not CertCheckerHandler.is_valid_cert(ca_name=ssl_ca_file, crt_name=ssl_certfile):
             raise ValueError('ca is invalid.')
     elif use_ssl_raw.strip().upper() not in ('FALSE', '(NULL)'):
@@ -370,10 +392,12 @@ class Main:
 
         # Initialize vector database
         if self.args.initialize_vector_db:
-            write_to_terminal('[1/2] Loading gaussdb_zh knowledge base.')
+            write_to_terminal('[1/4] Loading ops knowledge base.')
+            upload_ops_knowledge_base(truncate_table=True)
+            write_to_terminal('[2/4] Loading gaussdb_zh knowledge base.')
             gaussdb_zh = get_db_instance(kb_config.KT_TABLE_NAME + '_zh', kb_config.KT_TABLE_CONFIG)
             load_knowledge_base_local(os.path.join(GAUSSMASTER_PATH, KNOWLEDGE_BASE_PATH, DB_FILE_ZH), gaussdb_zh)
-            write_to_terminal('[2/2] Loading gaussdb_en knowledge base.')
+            write_to_terminal('[3/4] Loading gaussdb_en knowledge base.')
             gaussdb_en = get_db_instance(kb_config.KT_TABLE_NAME + '_en', kb_config.KT_TABLE_CONFIG)
             load_knowledge_base_local(os.path.join(GAUSSMASTER_PATH, KNOWLEDGE_BASE_PATH, DB_FILE_EN), gaussdb_en)
             kb_db = get_db_instance(kb_config.KB_TABLE_NAME, kb_config.KB_TABLE_CONFIG)
@@ -382,7 +406,7 @@ class Main:
             kb_db.load_table()
             ds_db.load_table()
             qa_db.load_table()
-            utils.cli.write_to_terminal('The vector database initialization is completed.', color='green')
+            write_to_terminal('[4/4] The vector database initialization is completed.', color='green')
 
         # Initialize metadatabase
         if self.args.initialize_meta_db:
@@ -458,6 +482,11 @@ class Main:
                                         color='red')
 
         update_session_clz_from_configs(is_terminal=True)
+
+        # initialize agent components (tools registry & agent manager)
+        initialize_agent_components()
+        from GaussMaster.multiagents.agent_server.agents.controller import multi_agents
+        multi_agents.agent_manager = global_vars.agent_manager
 
         # Build the sensitive word detector
         if global_vars.configs.get(SECTION_SAFETY, 'safety_check').strip().upper() == 'TRUE':

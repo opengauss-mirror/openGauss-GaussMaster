@@ -39,8 +39,7 @@ from GaussMaster.llms.model_utils import resolve_api_key, resolve_remote_model_n
 from GaussMaster.llms.llm_utils import InteractionType
 from GaussMaster.multiagents.agents.dba import interact
 from GaussMaster.multiagents.tools.dbmind_interface import get_cluster_list, fetch_all_alarms, retrieve_cluster_status
-from GaussMaster.server.web.context_manager import set_user_current_instance, set_default_llm, set_user_current_llm, \
-    current_instance
+from GaussMaster.server.web.context_manager import set_user_current_instance, set_default_llm, set_user_current_llm
 from GaussMaster.server.web.jsonify_utils import sqlalchemy_query_jsonify
 from GaussMaster.utils.prompt_util import get_hyde_prompt, get_query_transform_prompt, get_infer_prompt
 from GaussMaster.utils.retriever_util import (
@@ -167,7 +166,8 @@ def initialize_embedding_model():
         if not _embedding_reranker_service_ready(model_cfg):
             setattr(global_vars, model_name, disabled_cls(None, ssl_ctx, api_key=api_key))
             continue
-        setattr(global_vars, model_name, model_class(url, ssl_ctx, api_key=api_key))
+        setattr(global_vars, model_name,
+                model_class(url, ssl_ctx, api_key=api_key, model_name=model_cfg.get("model_name")))
         connectivity_params.append((url, ssl_ctx, model_name, api_key, model_cfg))
     if not connectivity_params:
         return True
@@ -431,11 +431,14 @@ def request_from_llm(url, headers, params):
             with session.request(method="POST", url=url, headers=headers, json=params,
                                  stream=True) as response:
                 if response.status_code >= 400:
+                    response.encoding = 'utf-8'
                     text = response.text[:500] if response.text else ''
                     raise Exception(
                         f'LLM HTTP {response.status_code}: {text}'
                     )
-                for chunk in response.iter_content(decode_unicode=True):
+                # Yield raw bytes; SSE responses carry no charset and requests would
+                # otherwise decode them as ISO-8859-1 (mojibake for non-ASCII text).
+                for chunk in response.iter_content(chunk_size=None):
                     yield chunk
     except Exception as e:
         raise Exception(f'can not request from llm, because: {e}.') from e
@@ -483,20 +486,26 @@ def _sse_line_to_delta_text(line: str) -> str:
     return ''
 
 
-def _iter_sse_delta_texts(body_chunk: str, line_buf: list) -> list:
+def _iter_sse_delta_texts(body_chunk, line_buf: list) -> list:
     """
     Append body_chunk to line_buf[0], split on newlines, return delta texts for complete lines.
-    Incomplete tail remains in line_buf[0].
+    Incomplete tail remains in line_buf[0]. Chunks are buffered as raw bytes and only complete
+    lines are decoded with utf-8, so multi-byte characters split across chunks stay intact.
     """
-    if not isinstance(body_chunk, str):
-        body_chunk = body_chunk.decode('utf-8', errors='replace') if isinstance(body_chunk, (bytes, bytearray)) else str(
-            body_chunk)
+    if isinstance(body_chunk, str):
+        body_chunk = body_chunk.encode('utf-8')
+    elif isinstance(body_chunk, (bytes, bytearray)):
+        body_chunk = bytes(body_chunk)
+    else:
+        body_chunk = str(body_chunk).encode('utf-8')
+    if not isinstance(line_buf[0], bytes):
+        line_buf[0] = str(line_buf[0]).encode('utf-8')
     line_buf[0] += body_chunk
     out = []
-    while '\n' in line_buf[0]:
-        line, _, rest = line_buf[0].partition('\n')
+    while b'\n' in line_buf[0]:
+        raw_line, _, rest = line_buf[0].partition(b'\n')
         line_buf[0] = rest
-        t = _sse_line_to_delta_text(line)
+        t = _sse_line_to_delta_text(raw_line.decode('utf-8', errors='replace'))
         if t:
             out.append(t)
     return out
@@ -540,7 +549,9 @@ async def generate_answer(messages, model_name):
                 for text in _iter_sse_delta_texts(chunk, line_buf):
                     yield text
             if line_buf[0].strip():
-                tail = _sse_line_to_delta_text(line_buf[0])
+                tail_line = line_buf[0].decode('utf-8', errors='replace') \
+                    if isinstance(line_buf[0], bytes) else line_buf[0]
+                tail = _sse_line_to_delta_text(tail_line)
                 if tail:
                     yield tail
         except Exception as e:
@@ -588,11 +599,11 @@ async def ask_gauss(question, user_id, session_id, switch, vector_topk, text_top
             and global_vars.DFA_DETECTOR.is_unsafe_text(question)):
 
         if lang == "zh":
-            security_warn_zh = '作为一个 GaussDB 专家，我无法回答与 GaussDB 无关的安全敏感话题！'
+            security_warn_zh = '作为一个 openGauss 专家，我无法回答与 openGauss 无关的安全敏感话题！'
             yield {'type': 'answer', 'data': security_warn_zh}
         elif lang == "en":
-            security_warn_en = "As a GaussDB expert, I can't answer security sensitive topics \
-                               that have nothing to do with GaussDB!"
+            security_warn_en = "As a openGauss expert, I can't answer security sensitive topics \
+                               that have nothing to do with openGauss!"
             yield {'type': 'answer', 'data': security_warn_en}
 
         yield yield_progress_message('答案生成完成', 'Answer generation complete', lang)

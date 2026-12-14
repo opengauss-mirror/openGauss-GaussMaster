@@ -76,3 +76,57 @@ class CustomToolException(Exception):
 
     def __str__(self):
         return f"{self.message}"
+
+
+class ModelServiceException(Exception):
+
+    def __init__(self, msg, *args):
+        if isinstance(msg,dict):
+            if LANGUAGE in msg:
+                message = msg.get(LANGUAGE)
+            else:
+                message = msg.get("en", "")
+        else:
+            message = msg
+
+        self.message = message
+        super().__init__(message, *args)
+
+    def __str__(self):
+        return f"{self.message}"
+
+
+class ThirdPartyLLMException(Exception):
+
+    def __init__(self, msg, *args):
+        if isinstance(msg, dict):
+            if LANGUAGE in msg:
+                message = msg.get(LANGUAGE)
+            else:
+                message = msg.get("en", "")
+        else:
+            message = msg
+
+        self.message = message
+        super().__init__(message, *args)
+
+    def __str__(self):
+        return f"{self.message}"
+
+
+class LLMException(Exception):
+
+    def __init__(self, msg, *args):
+        if isinstance(msg, dict):
+            if LANGUAGE in msg:
+                message = msg.get(LANGUAGE)
+            else:
+                message = msg.get("en", "")
+        else:
+            message = msg
+
+        self.message = message
+        super().__init__(message, *args)
+
+    def __str__(self):
+        return f"{self.message}"

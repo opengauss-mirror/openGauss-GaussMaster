@@ -19,12 +19,16 @@ reranker_model = None
 MEMORY = None
 llm_config = {}
 local_llm = None
+tools_registry = {}
 # the qa history of current session
 SESSION_QA_HISTORY = {}
 # the intention of current session
 SESSION_TOOL_HISTORY = defaultdict(dict)
 user_session_instance = defaultdict(dict)
 user_session_llm = defaultdict(dict)
+
+# agent application management
+agent_manager = None
 
 # the dfa safety detector
 DFA_DETECTOR = None

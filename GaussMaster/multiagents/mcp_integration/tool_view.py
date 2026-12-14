@@ -76,6 +76,10 @@ class ToolView:
         merged.update(builtins)
         return merged
 
+    def values(self):
+        """All tool objects (built-in takes precedence), dict-like view."""
+        return self.all.values()
+
     @property
     def detail_str_list(self) -> tuple[list[str], list[str]]:
         """Tool detail string lists: (with parameter lists, without parameter lists)."""
